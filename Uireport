@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>意图即界面 - 2026 视觉架构研究报告</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+        
+        :root {
+            --u-blue: #007AFF;
+            --u-cyan: #00f2ff;
+            --u-black: #050505;
+        }
+
+        body {
+            margin: 0;
+            background-color: var(--u-black);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+            color: #FFFFFF;
+            -webkit-font-smoothing: antialiased;
+            overflow-y: auto;
+            overflow-x: hidden;
+            scroll-behavior: smooth;
+        }
+
+        /* Unpacked Style X-Glow Background */
+        .ambient-layer {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            background: radial-gradient(circle at 50% 50%, #0a1220 0%, var(--u-black) 100%);
+        }
+        .x-glow {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 150vw;
+            height: 150vh;
+            background: 
+                radial-gradient(30% 30% at 50% 50%, rgba(0, 122, 255, 0.25) 0%, transparent 100%),
+                conic-gradient(from 0deg at 50% 50%, transparent 0deg, rgba(0, 122, 255, 0.1) 45deg, transparent 90deg, rgba(0, 242, 255, 0.08) 180deg, transparent 225deg, rgba(0, 122, 255, 0.1) 270deg, transparent 360deg);
+            filter: blur(120px);
+            animation: pulse-glow 25s infinite alternate ease-in-out;
+        }
+        @keyframes pulse-glow { 0% { opacity: 0.4; transform: translate(-50%, -50%) scale(0.9); } 100% { opacity: 0.8; transform: translate(-50%, -50%) scale(1.1); } }
+
+        /* Container Structure */
+        #document-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: clamp(100px, 18vh, 240px); 
+            padding: 100px 0;
+            position: relative;
+            z-index: 10;
+        }
+
+        .page-wrapper {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            padding: 0 4vw;
+        }
+
+        /* Adaptive Content Panel - No Cutoff Guarantee */
+        .content-panel {
+            width: 100%;
+            max-width: 1440px;
+            height: auto; 
+            min-height: 80vh;
+            background: rgba(15, 20, 30, 0.5);
+            backdrop-filter: blur(60px);
+            -webkit-backdrop-filter: blur(60px);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            border-top: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: clamp(32px, 5vw, 64px);
+            box-shadow: 0 60px 140px -40px rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            padding: clamp(50px, 8%, 120px);
+            position: relative;
+            overflow: visible;
+        }
+
+        .glass-card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.01) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 32px;
+            padding: 40px;
+            transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+            position: relative;
+        }
+        .glass-card:hover {
+            transform: translateY(-10px) scale(1.01);
+            border-color: var(--u-blue);
+            background: rgba(0, 122, 255, 0.03);
+            box-shadow: 0 30px 70px rgba(0, 122, 255, 0.15);
+        }
+
+        /* Typography Control */
+        .h-hero { font-size: clamp(3rem, 10vw, 7.2rem); font-weight: 900; letter-spacing: -0.05em; line-height: 0.95; word-break: keep-all; }
+        .p-subtitle { font-size: clamp(1.2rem, 2.2vw, 2.4rem); font-weight: 300; color: rgba(255, 255, 255, 0.4); letter-spacing: 0.05em; line-height: 1.4; max-width: 90%; margin-top: 20px; word-break: keep-all; }
+        .h-section { font-size: clamp(2.2rem, 5vw, 4.2rem); font-weight: 900; letter-spacing: -0.03em; word-break: keep-all; }
+        .p-desc { font-size: clamp(1.1rem, 1.8vw, 1.5rem); font-weight: 300; color: rgba(255, 255, 255, 0.5); line-height: 1.6; }
+
+        .text-glow { background: linear-gradient(135deg, #fff 40%, var(--u-blue) 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+
+        /* BUTTON OPTIMIZATION: BLACK TEXT */
+        .btn-unpacked {
+            background: #FFFFFF !important;
+            color: #000000 !important;
+            padding: 18px 56px;
+            border-radius: 100px;
+            font-weight: 800;
+            font-size: 18px;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            white-space: nowrap; 
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 180px;
+            flex-shrink: 0;
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 10px 20px rgba(255, 255, 255, 0.1);
+        }
+        .btn-unpacked:hover { transform: scale(1.05); box-shadow: 0 0 40px rgba(255,255,255,0.4); }
+
+        .case-tag { display: inline-flex; padding: 6px 16px; background: rgba(0, 122, 255, 0.12); border-left: 4px solid var(--u-blue); font-size: 11px; font-weight: 900; color: var(--u-blue); text-transform: uppercase; margin-bottom: 24px; }
+        .chart-box { position: relative; width: 100%; height: 100%; min-height: 320px; }
+        .watermark-icon { position: absolute; bottom: -50px; right: -50px; font-size: 280px; opacity: 0.015; pointer-events: none; filter: grayscale(1); }
+
+        /* Ambient AI Flow Visualizer */
+        .flow-line { position: relative; height: 2px; background: rgba(255,255,255,0.05); flex: 1; }
+        .flow-pulse { position: absolute; width: 40px; height: 2px; background: linear-gradient(90deg, transparent, var(--u-cyan), transparent); animation: flow-run 3s infinite linear; }
+        @keyframes flow-run { 0% { left: -40px; opacity: 0; } 50% { opacity: 1; } 100% { left: 100%; opacity: 0; } }
+
+        /* Dialogue Box Area */
+        #qa-result-container {
+            display: none;
+            width: 100%;
+            height: auto;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 40px;
+            padding: clamp(24px, 5vw, 56px);
+            margin-top: 48px;
+            text-align: left;
+            box-shadow: inset 0 0 40px rgba(0,0,0,0.5);
+        }
+
+        .typing-indicator { display: inline-block; width: 6px; height: 26px; background: var(--u-cyan); animation: blink 1s infinite; vertical-align: middle; margin-left: 10px; }
+        @keyframes blink { 50% { opacity: 0; } }
+    </style>
+</head>
+<body>
+
+    <div class="ambient-layer"><div class="x-glow"></div></div>
+
+    <div id="document-container">
+
+        <!-- P1: Cover -->
+        <div class="page-wrapper">
+            <div class="content-panel justify-center items-center text-center">
+                <div class="mb-14 px-8 py-2 rounded-full border border-white/10 bg-white/5 text-[11px] font-bold tracking-[0.5em] text-white/50 uppercase shadow-inner">Architecture Whitepaper · 2026</div>
+                <h1 class="h-hero text-glow">意图即界面</h1>
+                <p class="p-subtitle text-center">AGI 驱动下的全链路重构与视觉架构师崛起</p>
+                <div class="flex flex-col items-center mt-24">
+                    <div class="w-48 h-[1px] bg-white/10 mb-16 rounded-full opacity-60"></div>
+                    <p class="text-4xl font-black tracking-[0.5em] text-white uppercase">熊嘉诚</p>
+                    <p class="text-sm font-semibold text-blue-500 tracking-[0.4em] uppercase mt-6 opacity-80 text-center">视觉架构师 / Visual Architect</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- P2: HCI Evolution -->
+        <div class="page-wrapper">
+            <div class="content-panel">
+                <div class="mb-20 flex flex-col items-start text-left">
+                    <h2 class="h-section text-glow mb-10">演进：交互原子的范式转移</h2>
+                    <p class="p-desc max-w-4xl text-left">交互单位正从“像素点击”转变为“意图达成”。系统不再是等待点击，而是通过协议理解并前置目标。</p>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 flex-1">
+                    <div class="glass-card flex flex-col"><div class="text-5xl mb-12 opacity-20 text-blue-500">&#9000;</div><h3 class="text-2xl font-bold mb-6">CLI</h3><p class="text-sm text-white/40 mt-auto leading-relaxed text-left">机器语言。人类被动适应。</p></div>
+                    <div class="glass-card flex flex-col"><div class="text-5xl mb-12 opacity-20 text-blue-500">&#128433;</div><h3 class="text-2xl font-bold mb-6 text-left">GUI</h3><p class="text-sm text-white/40 mt-auto leading-relaxed text-left">视觉隐喻。仍需学习跳转逻辑。</p></div>
+                    <div class="glass-card border-blue-500/20 bg-blue-500/[0.01] flex flex-col shadow-xl"><div class="text-5xl mb-12 text-blue-400">&#128172;</div><h3 class="text-2xl font-bold mb-6 text-left">CUI</h3><p class="text-sm text-white/50 mt-auto leading-relaxed text-left">对话界面。受限于线性往返损耗。</p></div>
+                    <div class="glass-card border-cyan-500/30 bg-cyan-500/[0.02] flex flex-col shadow-2xl"><div class="text-5xl mb-12 text-cyan-400">&#10024;</div><h3 class="text-2xl font-bold mb-6 text-white text-left">IUI</h3><p class="text-sm text-white/70 mt-auto leading-relaxed font-medium text-left">意图计算。系统自动规划闭环。</p></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- P3: Agent OS -->
+        <div class="page-wrapper">
+            <div class="content-panel">
+                <div class="mb-24 flex flex-col items-start text-left text-white">
+                    <h2 class="h-section text-neon mb-10 text-left text-white">核心：Agent OS 接管控制权</h2>
+                    <p class="p-desc max-w-4xl text-left text-white/40">AI 将直接接管界面的操作权限 (Computer Use)。设计师转变为“标准验收者”。</p>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-16 flex-1 text-left">
+                    <div class="glass-card border-t-4 border-blue-500/30 flex flex-col">
+                        <h3 class="text-2xl font-bold mb-10 flex items-center gap-6 text-left text-white">⚙️ 感知-思考-执行 闭环</h3>
+                        <p class="text-base text-white/50 mb-12 leading-relaxed text-left">Agent 具备系统级权限，像真实用户一样自主操作 App 完成任务。</p>
+                        <div class="chart-box flex-1"><canvas id="controlShiftChart"></canvas></div>
+                    </div>
+                    <div class="glass-card border-t-4 border-cyan-500/30 flex flex-col">
+                        <h3 class="text-2xl font-bold mb-10 flex items-center gap-6 text-left text-white text-white text-white">🎭 即时渲染的生成式 UI</h3>
+                        <p class="text-base text-white/50 mb-12 leading-relaxed text-left">UI 不再是预设文件，而是基于意图实时渲染的响应层。静态画板将被彻底淘汰。</p>
+                        <div class="chart-box flex-1"><canvas id="genUiChart"></canvas></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- P4: Ambient Intelligence Diagram -->
+        <div class="page-wrapper">
+            <div class="content-panel">
+                <div class="mb-16 flex flex-col items-start text-left">
+                    <h2 class="h-section text-glow mb-8">隐形智能：超越屏幕界限</h2>
+                    <p class="p-desc max-w-4xl text-left leading-relaxed mb-12">AI 从“被动指令”转向“主动感知环境”。它通过多模态传感器持续捕获环境，成为不可见的基础设施。</p>
+                </div>
+                
+                <div class="flex flex-col lg:flex-row items-center justify-between gap-0 w-full mb-16 px-4">
+                    <div class="flex-1 glass-card border-none bg-white/[0.03] text-center p-8 z-10 text-white">
+                        <div class="w-16 h-16 mx-auto bg-blue-500/10 rounded-2xl flex items-center justify-center text-3xl mb-4 border border-blue-500/20 text-blue-400 shadow-xl">&#128065;</div>
+                        <h4 class="text-lg font-bold text-white mb-2">多模态感知</h4>
+                        <p class="text-xs text-white/40 leading-relaxed text-white">捕捉视线、语境、上下文</p>
+                    </div>
+                    <div class="w-full lg:w-20 h-20 lg:h-px flex items-center justify-center text-white"><div class="flow-line lg:w-full h-px text-white"><div class="flow-pulse text-white"></div></div></div>
+                    <div class="flex-1 glass-card border-none bg-white/[0.05] text-center p-8 z-10 shadow-2xl text-white">
+                        <div class="w-16 h-16 mx-auto bg-cyan-500/10 rounded-2xl flex items-center justify-center text-3xl mb-4 border border-cyan-500/20 text-cyan-400 shadow-xl">&#129488;</div>
+                        <h4 class="text-lg font-bold text-white mb-2 text-white text-white">意图推断</h4>
+                        <p class="text-xs text-white/40 leading-relaxed text-white text-white">后台静默解析潜在需求</p>
+                    </div>
+                    <div class="w-full lg:w-20 h-20 lg:h-px flex items-center justify-center text-white text-white"><div class="flow-line lg:w-full h-px text-white text-white"><div class="flow-pulse text-white text-white" style="animation-delay: 1.5s;"></div></div></div>
+                    <div class="flex-1 glass-card border-none bg-u-blue/10 text-center p-8 z-10 border-t border-u-blue/20 text-white">
+                        <div class="w-16 h-16 mx-auto bg-u-blue/20 rounded-2xl flex items-center justify-center text-3xl mb-4 border border-u-blue/40 shadow-lg text-u-cyan shadow-xl">&#10024;</div>
+                        <h4 class="text-lg font-bold text-u-cyan mb-2 text-u-cyan">无缝介入</h4>
+                        <p class="text-xs text-u-cyan/40 leading-relaxed text-u-cyan">随形界面主动介入协助</p>
+                    </div>
+                </div>
+
+                <div class="bg-blue-950/20 border border-blue-500/20 rounded-[40px] p-10 text-white/70 shadow-inner text-left text-white">
+                    <strong class="text-blue-400 block mb-4 text-xl tracking-tighter uppercase text-white">场景描述：</strong>
+                    当你在查阅外文研报时，AI 感知到视线在难点停留超过 3 秒，侧边栏即刻半透明渲染该段落翻译，全程 0 点击介入。
+                </div>
+            </div>
+        </div>
+
+        <!-- P7: Roles Transition -->
+        <div class="page-wrapper">
+            <div class="content-panel justify-center items-center text-center">
+                <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(0,122,255,0.15)_0%,transparent 80%)]"></div>
+                <h2 class="text-7xl md:text-9xl font-black mb-16 text-glow">垂直岗位的重构</h2>
+                <p class="text-2xl md:text-5xl font-light text-white/40 max-w-5xl leading-relaxed text-center text-white">从“执行者”向“架构师”的惊人平移。</p>
+                <div class="mt-24 w-64 h-[1.5px] bg-white/10 mx-auto rounded-full text-white"></div>
+            </div>
+        </div>
+
+        <!-- ROLE 1: CREATIVE -->
+        <div class="page-wrapper">
+            <div class="content-panel">
+                <div class="flex items-center gap-10 mb-20"><div class="w-16 h-16 rounded-3xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-5xl shadow-sm text-white text-white">🎨</div><h2 class="h-section text-white text-left">角色一：创意设计 (Creative)</h2></div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-16 flex-1 text-left text-white">
+                    <div class="glass-card border-l-4 border-l-white/10"><div class="watermark-icon">&#9889;</div><h3 class="text-2xl font-bold mb-10 text-white text-white">冲击：灵感廉价化</h3><p class="text-white/60 mb-14 leading-relaxed text-xl text-left text-white">AI 极大压缩了头脑风暴的成本。仅凭词汇联想的初级创意岗位将彻底失去溢价空间。</p><div class="mt-auto bg-black/50 p-10 rounded-[40px] border border-white/5 shadow-inner text-left text-white"><div class="case-tag">实战案例</div><p class="text-base text-white/40 leading-relaxed text-white">AI 10秒生成百款方案。设计师转向设定“品味阈值”，从海量发散中挑选唯一的“品牌解”。</p></div></div>
+                    <div class="glass-card border-l-4 border-l-blue-500 bg-blue-500/[0.01] text-left text-white"><div class="watermark-icon">&#128142;</div><h3 class="text-2xl font-bold text-blue-100 mb-10 text-white text-white">机遇：品牌灵魂架构师</h3><p class="text-white/70 mb-14 leading-relaxed text-xl text-white">价值转向审美治理。定义 AI 的演化主权，通过高维 Prompt 赋予品牌独特的数字生命感。</p><div class="mt-auto pt-10 border-t border-white/10 text-sm text-blue-500 font-black uppercase text-left text-white text-white">路径：视觉哲学库建立 → 多模态 Prompt 调优</div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ROLE 2: GRAPHIC -->
+        <div class="page-wrapper">
+            <div class="content-panel">
+                <div class="flex items-center gap-10 mb-20"><div class="w-16 h-16 rounded-3xl bg-violet-500/10 border border-violet-500/20 flex items-center justify-center text-5xl shadow-sm text-violet-400">📐</div><h2 class="h-section text-white text-left text-white text-white">角色二：平面设计 (Graphic)</h2></div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-16 flex-1 text-left text-white text-white">
+                    <div class="glass-card border-l-4 border-l-white/10"><div class="watermark-icon">&#9986;</div><h3 class="text-2xl font-bold mb-10 text-white text-white text-white text-white">冲击：像素级技法归零</h3><p class="text-white/60 mb-14 leading-relaxed text-xl text-left text-white">排版、配色、延展已成基础算法。沉浸在 PS/Figma 操作细节中的工人将面临结构性失业。</p><div class="mt-auto bg-black/40 p-10 rounded-[40px] border border-white/5 shadow-inner text-left text-white text-white"><div class="case-tag text-left text-white">实战案例</div><p class="text-base text-white/40 leading-relaxed text-white">上传 Logo，Agent 自动根据节假日渲染全球全尺寸物料。设计师转为校准“排版协议”的精度。</p></div></div>
+                    <div class="glass-card border-l-4 border-l-blue-500 bg-blue-500/[0.01] text-left text-white text-white"><div class="watermark-icon">&#127959;</div><h3 class="text-2xl font-bold text-blue-100 mb-10 text-white text-white">机遇：视觉系统架构师</h3><p class="text-white/70 mb-14 leading-relaxed text-xl text-white text-white text-white text-white">不再画单张海报，而是造视觉引擎。为品牌训练专属视觉 Lora，管理资产库的自主生长。</p><div class="mt-auto pt-10 border-t border-white/10 text-sm text-blue-500 font-black uppercase text-left text-white text-white">路径：精通 ComfyUI 工作流 → 定义视觉代币 Token</div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ROLE 3: MULTIMEDIA -->
+        <div class="page-wrapper">
+            <div class="content-panel">
+                <div class="flex items-center gap-10 mb-20"><div class="w-16 h-16 rounded-3xl bg-fuchsia-500/10 border border-fuchsia-500/20 flex items-center justify-center text-5xl shadow-sm text-fuchsia-400">🎬</div><h2 class="h-section text-white text-left text-white text-white">角色三：多媒体设计 (Multimedia)</h2></div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-16 flex-1 text-left text-white text-white text-white">
+                    <div class="glass-card border-l-4 border-l-white/10"><div class="watermark-icon">&#127902;</div><h3 class="text-2xl font-bold mb-10 text-white text-white text-white">冲击：后期壁垒塌陷</h3><p class="text-white/60 mb-14 leading-relaxed text-xl text-left text-white">视效解算门槛骤降，单纯 AE 手速不再具备核心溢价。高质量动态影像趋于全平民化生成。</p><div class="mt-auto bg-black/40 p-10 rounded-[40px] border border-white/5 shadow-inner text-left text-white text-white"><div class="case-tag text-left text-white">实战案例</div><p class="text-base text-white/40 leading-relaxed text-white">TVC 剪辑在 30 分钟内产出多重叙事版本。设计师的工作变为掌控“叙事节奏”的调速师。</p></div></div>
+                    <div class="glass-card border-l-4 border-l-blue-500 bg-blue-500/[0.01] text-left text-white text-white"><div class="watermark-icon">&#127917;</div><h3 class="text-2xl font-bold text-blue-100 mb-10 text-white text-white">机遇：全感官叙事总导演</h3><p class="text-white/70 mb-14 leading-relaxed text-xl text-white text-white text-white text-white">编排多模态 Agent 协同。设计具备动态交互潜力的“时空内容”，创造多结局沉浸体验。</p><div class="mt-auto pt-10 border-t border-white/10 text-sm text-blue-500 font-medium tracking-wide text-left text-white text-white text-white">路径：掌握影音咬合逻辑 → 空间互动叙事理论</div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ROLE 4: UI/UX -->
+        <div class="page-wrapper">
+            <div class="content-panel">
+                <div class="flex items-center gap-10 mb-20"><div class="w-16 h-16 rounded-3xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-5xl shadow-sm text-cyan-400">🤝</div><h2 class="h-section text-white text-left text-white text-white">角色四：UI/UX 交互设计</h2></div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-16 flex-1 text-left text-white text-white text-white text-white">
+                    <div class="glass-card border-l-4 border-l-white/10"><div class="watermark-icon">&#128444;</div><h3 class="text-2xl font-bold mb-10 text-white text-white text-white text-white">冲击：静态画板终结</h3><p class="text-white/60 mb-14 leading-relaxed text-xl text-left text-white">未来 UI 是意图生成的动态响应层，线框图将被彻底取代。单纯画图员无法生存。</p><div class="mt-auto bg-black/50 p-10 rounded-[40px] border border-white/5 shadow-inner text-left text-white text-white"><div class="case-tag text-left text-white text-white">实战案例</div><p class="text-base text-white/40 leading-relaxed text-white">医疗 App 感知危险自动重构界面。设计师设计的是交互逻辑协议而非单层图层。</p></div></div>
+                    <div class="glass-card border-l-4 border-l-blue-500 bg-blue-500/[0.01] text-left text-white text-white"><div class="watermark-icon">&#128279;</div><h3 class="text-2xl font-bold text-blue-100 mb-10 text-white text-white text-white">机遇：意图逻辑架构师</h3><p class="text-white/70 mb-14 leading-relaxed text-xl text-white text-white text-white text-white">负责 Agent 信任机制。通过 Vibe Coding 定义交互“灵魂”，决定系统如何与人共生。</p><div class="mt-auto pt-10 border-t border-white/10 text-sm text-blue-500 font-black uppercase text-left text-white text-white text-white">路径：深钻意图工程 (Prompt) → 动态组件架构编排</div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ROLE 5: VFX -->
+        <div class="page-wrapper">
+            <div class="content-panel">
+                <div class="flex items-center gap-10 mb-20"><div class="w-16 h-16 rounded-3xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center text-5xl shadow-sm text-teal-400 text-white">🌌</div><h2 class="h-section text-white text-left text-white text-white text-white text-white">角色五：特效设计 (VFX)</h2></div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-16 flex-1 text-left text-white text-white text-white text-white text-white">
+                    <div class="glass-card border-l-4 border-l-white/10"><div class="watermark-icon">&#128290;</div><h3 class="text-2xl font-bold mb-10 text-white text-white text-white text-white">冲击：技术解算贬值</h3><p class="text-white/60 mb-14 leading-relaxed text-xl text-left text-white">物理节点解算将被全面接管。靠解算器技法挣钱的人将面临行业性的降维打击。</p><div class="mt-auto bg-black/40 p-10 rounded-[40px] border border-white/5 shadow-inner text-left text-white text-white text-white text-white"><div class="case-tag text-left text-white text-white">实战案例</div><p class="text-base text-white/40 leading-relaxed text-white">描述“反重力金属喷涌”，AI 瞬间产出资产。设计师只调优那层超越现实的美感。</p></div></div>
+                    <div class="glass-card border-l-4 border-l-blue-500 bg-blue-500/[0.01] text-left text-white text-white text-white"><div class="watermark-icon">&#128301;</div><h3 class="text-2xl font-bold text-blue-100 mb-10 text-white text-white text-white text-white">机遇：物理法则艺术家</h3><p class="text-white/70 mb-14 leading-relaxed text-xl text-white text-white text-white text-white">定义虚拟物理律。创造符合美学直觉又超越物理现实的物质交互美学逻辑。</p><div class="mt-auto pt-10 border-t border-white/10 text-sm text-blue-500 font-black uppercase text-left text-white text-white text-white">路径：3D 原生 AI 接口对接 → 参数化非线性美学</div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Page 13: Tool Call 2.0 (Transition) -->
+        <div class="page-wrapper">
+            <div class="content-panel justify-center items-center text-center">
+                <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(168,85,247,0.15)_0%,transparent 85%)]"></div>
+                <div class="top-badge text-white">Deep Dive · 2.0 · Architecture</div>
+                <h2 class="h-hero text-glow leading-none text-white text-center">工具调用 2.0</h2>
+                <p class="text-2xl md:text-4xl font-light text-white/40 max-w-5xl leading-relaxed mb-10 text-white text-center">从“聊天对话”向“结构化协议”的进化</p>
+                <div class="text-u-blue font-black text-3xl md:text-7xl text-glow text-white text-center" style="color:var(--u-blue); white-space: nowrap;">为什么做 Agent 的人会拉开巨大差距？</div>
+            </div>
+        </div>
+
+        <!-- Architecture Sub-sections: 1, 2, 3 -->
+        <div class="page-wrapper">
+            <div class="content-panel">
+                <div class="mb-20 flex flex-col items-start text-left text-white text-left text-white">
+                    <h2 class="h-section text-glow mb-10 text-white">1. 瓶颈：隐藏在对话下的真实成本</h2>
+                    <p class="p-desc max-w-4xl text-left text-white">Agent 的障碍不在模型参数，而在由于“聊天思维”导致的资源严重错位。</p>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-16 flex-1 text-left text-white text-white">
+                    <div class="flex flex-col justify-center gap-14 text-left text-white text-white">
+                        <div class="flex items-start gap-8 text-white">
+                            <span class="w-14 h-14 rounded-full bg-blue-500 flex items-center justify-center text-black font-black flex-shrink-0 text-xl shadow-lg">01</span>
+                            <div><strong class="text-white text-2xl block mb-2 text-white">Token 浪费</strong><p class="text-white/40 text-lg text-white">万字回复中仅 1% 的 JSON 是载荷，其余全是噪音。这是延迟的凶手。</p></div>
+                        </div>
+                        <div class="flex items-start gap-8 text-white">
+                            <span class="w-14 h-14 rounded-full bg-white flex items-center justify-center text-black font-black flex-shrink-0 text-xl shadow-lg">02</span>
+                            <div><strong class="text-white text-2xl block mb-2 text-white text-white">上下文污染</strong><p class="text-white/40 text-lg text-white text-white">冗长历史淹没指令。做 Agent 必须像写程序而非发短信。</p></div>
+                        </div>
+                    </div>
+                    <div class="glass-card bg-black flex items-center justify-center p-12 shadow-2xl text-white text-white"><div class="chart-box w-full text-white"><canvas id="bottleneckChart"></canvas></div></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="page-wrapper">
+            <div class="content-panel">
+                <div class="mb-16 flex flex-col items-start text-left text-white text-white text-white">
+                    <h2 class="h-section text-glow mb-10 text-left text-white text-white">2. 工业标准：OpenClaw 与 MCP 协议</h2>
+                    <p class="p-desc max-w-4xl text-left text-white text-left text-white text-white text-white">MCP 正在统一 Agent 的“外部器官”。掌握协议设计即掌握未来主权。</p>
+                </div>
+                <div class="glass-card flex-1 flex flex-col justify-center items-center text-white text-white text-white text-white text-white">
+                    <div class="watermark-icon text-white text-white text-white text-white text-white text-white text-white text-white text-white text-white">&#128279;</div>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-20 w-full items-center text-white text-white text-white text-white text-white text-white text-white text-white">
+                        <div class="text-left text-white text-white text-white text-white text-white text-white text-white text-white">
+                            <h3 class="text-4xl font-bold mb-10 text-white text-white text-white">掌握协议设计<br>即掌握未来主权</h3>
+                            <p class="text-white/40 text-lg leading-relaxed text-white">架构师需要具备设计“意图代币”的能力。</p>
+                        </div>
+                        <div class="bg-black/60 rounded-[40px] p-12 border border-white/5 font-mono text-base text-blue-400 leading-loose shadow-2xl text-left text-white text-white text-white text-white text-white text-white text-white">
+                            {<br>
+                            &nbsp;&nbsp;"protocol": "MCP_2.0_SPEC",<br>
+                            &nbsp;&nbsp;"execution": "Native_Program",<br>
+                            &nbsp;&nbsp;"intent": "Structured_Intent",<br>
+                            &nbsp;&nbsp;"determinism": 0.9999<br>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="page-wrapper">
+            <div class="content-panel">
+                <div class="mb-16 flex flex-col items-start text-left text-white text-white text-white text-left text-white text-white">
+                    <h2 class="h-section text-glow mb-10 text-white">3. 跃迁：视觉架构师能力图谱</h2>
+                    <p class="text-xl text-white/50 text-left mb-10 text-white text-white text-white text-left text-white">单纯执行力归零。架构化思维成为视觉架构师真正的护城河。</p>
+                </div>
+                <div class="flex-1 bg-black/40 rounded-[56px] border border-white/5 p-12 flex items-center justify-center relative shadow-inner text-white text-white text-white text-white text-white text-white text-white"><div class="chart-box max-w-4xl text-white text-white"><canvas id="roleRadarChart"></canvas></div></div>
+            </div>
+        </div>
+
+        <!-- Page 19: Final Quote -->
+        <div class="page-wrapper">
+            <div class="content-panel justify-center items-center text-center text-white text-white text-white text-white text-white">
+                <div class="text-9xl mb-20 opacity-10 text-blue-500 text-white text-white text-white text-white text-white text-white text-white">&#10077;</div>
+                <p class="text-4xl md:text-7xl font-black leading-[1.2] mb-24 tracking-tight text-white text-white text-white text-white text-white" style="word-break: keep-all; max-width: 1000px;">
+                    不要沉迷于绘制完美的按钮，<br>
+                    去设计人与机器互信的桥梁。
+                </p>
+                <div class="w-32 h-[1.5px] bg-white/20 mb-20 rounded-full text-white text-white text-white text-white text-white text-white text-white"></div>
+                <p class="text-xl md:text-3xl font-light text-white/40 tracking-[0.6em] uppercase text-white text-white text-white text-white text-white text-white text-white">The Future Belongs to the Orchestrators</p>
+            </div>
+        </div>
+
+        <!-- Page 20: Q&A (Centered & Self-Adaptive) -->
+        <div class="page-wrapper">
+            <div class="content-panel justify-center items-center text-center flex-col text-white text-white text-white text-white">
+                <div class="mb-20 flex flex-col items-center text-center text-white text-white text-white">
+                    <div class="w-24 h-24 rounded-full bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-5xl mb-12 shadow-lg text-blue-500 text-white text-white">✨</div>
+                    <h2 class="h-section mb-8 text-glow text-center text-white text-white text-white">向虚拟交互专家提问</h2>
+                    <p class="text-2xl text-white/30 tracking-widest font-light text-center text-white text-white">探讨转型路径、Agent 协议或未来的交互趋势</p>
+                </div>
+                
+                <div class="glass-card p-12 w-full max-w-5xl shadow-3xl bg-white/[0.02] border-none overflow-visible text-white text-white text-white text-white">
+                    <div class="flex flex-col md:flex-row gap-6 relative z-30 text-white text-white text-white">
+                        <input type="text" id="qa-input" class="w-full bg-white/5 border border-white/10 rounded-full py-7 px-12 text-white focus:outline-none focus:bg-white/10 focus:border-blue-500 transition-all text-2xl shadow-inner text-white text-white text-white" placeholder="探讨岗位转型、MCP 协议或 Vibe Coding...">
+                        <button id="qa-btn" onclick="askAIPresenter()" class="btn-unpacked">深入探讨</button>
+                    </div>
+
+                    <div id="qa-result-container" class="text-white text-white text-white text-white">
+                        <div class="flex items-start gap-10 text-white text-white text-white">
+                            <div class="w-14 h-14 rounded-full bg-blue-500 flex items-center justify-center flex-shrink-0 text-black font-bold text-2xl shadow-lg shadow-blue-500/30 text-white text-white text-white">✨</div>
+                            <div id="qa-result-text" class="flex-1 font-light text-blue-50 leading-relaxed text-2xl tracking-wide text-left text-white text-white text-white"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const apiKey = "AIzaSyAXY_nsdrKzcGXpn6h-LFHIVclUnPg8Si4"; 
+        const apiEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+        async function fetchWithRetry(url, options, maxRetries = 5) {
+            let delay = 1000;
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    return await response.json();
+                } catch (error) {
+                    if (i === maxRetries - 1) throw error;
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        async function askAIPresenter() {
+            const inputEl = document.getElementById('qa-input');
+            const prompt = inputEl.value.trim(); if (!prompt) return;
+            const resBox = document.getElementById('qa-result-container');
+            const resText = document.getElementById('qa-result-text');
+            const btn = document.getElementById('qa-btn');
+
+            inputEl.disabled = true; btn.disabled = true;
+            resBox.style.display = 'block'; 
+            resText.innerHTML = '<span class="typing-indicator"></span>';
+            
+            const sys = "你是一位名为'幻影'的顶尖视觉架构师。回答关于岗位转型、Agent 协议(MCP/OpenClaw)、工程瓶颈。中文回答，150字内，语气极度专业。";
+            
+            if (!apiKey || apiKey === "AIzaSyAXY_nsdrKzcGXpn6h-LFHIVclUnPg8Si4") {
+                setTimeout(() => {
+                    resText.innerHTML = "思维连接受阻。注意：由于您当前打开的是分享链接，代码中未配置 API Key。请获取 Google Gemini API Key 并填入代码中以启用他人的交互功能。";
+                    inputEl.disabled = false; btn.disabled = false;
+                }, 800);
+                return;
+            }
+
+            try {
+                const res = await fetchWithRetry(apiEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], systemInstruction: { parts: [{ text: sys }] } }) });
+                resText.innerHTML = res.candidates?.[0]?.content?.parts?.[0]?.text || "抱歉，无法生成回答。";
+            } catch (e) { 
+                resText.innerHTML = "网络不稳定，请在原始开发环境下重试。"; 
+            } finally { inputEl.disabled = false; btn.disabled = false; }
+        }
+
+        window.addEventListener('load', function() {
+            if (typeof Chart === 'undefined') return;
+            Chart.defaults.color = 'rgba(255,255,255,0.4)';
+            function wrap(l) { return l.length <= 16 ? l : l.match(/.{1,16}/g); }
+            const tt = { callbacks: { title: function(i) { let l = i[0].chart.data.labels[i[0].dataIndex]; return Array.isArray(l) ? l.join('') : l; } } };
+
+            const safeInit = (id, config) => {
+                const el = document.getElementById(id);
+                if (el) new Chart(el.getContext('2d'), config);
+            };
+
+            safeInit('controlShiftChart', { type: 'bar', data: { labels: ['工具时代', '副驾时代', '智能体时代'].map(wrap), datasets: [{ label: '人类执行', data: [100, 65, 12], backgroundColor: 'rgba(255, 255, 255, 0.2)', borderRadius: 10 }, { label: '系统自主', data: [0, 35, 88], backgroundColor: '#007AFF', borderRadius: 10 }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, scales: { x: { stacked: true, display: false }, y: { stacked: true, grid: { display: false }, ticks: { font: { weight: 700 } } } }, plugins: { legend: { position: 'bottom' }, tooltip: tt } } });
+            safeInit('genUiChart', { type: 'radar', data: { labels: ['意图感知', '个性生成', '响应速度', '界面固化', '可预测性'].map(wrap), datasets: [{ label: '传统 GUI', data: [20, 10, 30, 85, 95], borderColor: 'rgba(255, 255, 255, 0.2)', borderWidth: 1 }, { label: 'GenUI 架构', data: [95, 98, 90, 70, 15], backgroundColor: 'rgba(66, 133, 244, 0.1)', borderColor: '#007AFF', borderWidth: 3 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { r: { grid: { color: 'rgba(255, 255, 255, 0.05)' }, ticks: { display: false } } }, plugins: { legend: { position: 'bottom' }, tooltip: tt } } });
+            safeInit('roleRadarChart', { type: 'radar', data: { labels: ['协议架构', '编排逻辑', '意图工程', '安全边界', '执行技法'].map(wrap), datasets: [{ label: '旧范式', data: [25, 15, 20, 15, 98], borderColor: 'rgba(148, 163, 184, 0.4)', borderDash: [5, 5] }, { label: '新范式', data: [94, 98, 92, 88, 15], backgroundColor: 'rgba(0, 122, 255, 0.1)', borderColor: '#007AFF', borderWidth: 4 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { r: { grid: { color: 'rgba(255, 255, 255, 0.1)' }, pointLabels: { font: { size: 16, weight: 600 }, color: '#fff' }, ticks: { display: false, max: 100 } } }, plugins: { legend: { position: 'bottom' } } } });
+            safeInit('bottleneckChart', { type: 'doughnut', data: { labels: ['Token 噪音', '无效往返', '上下文冗余', '核心载荷'], datasets: [{ data: [45, 25, 20, 10], backgroundColor: ['rgba(255, 255, 255, 0.1)', 'rgba(0, 122, 255, 0.6)', 'rgba(171, 71, 188, 0.5)', '#007AFF'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '75%', plugins: { legend: { position: 'right', labels: { color: '#fff' } } } } });
+        });
+        document.getElementById('qa-input').addEventListener('keypress', (e) => { if (e.key === 'Enter') askAIPresenter(); });
+    </script>
+</body>
+</html>
